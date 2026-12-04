@@ -208,6 +208,51 @@ CREATE TABLE IF NOT EXISTS mutex_locks (
   UNIQUE(kind, ref_id)
 );
 
+CREATE TABLE IF NOT EXISTS fatliquor_pumps (
+  id INTEGER PRIMARY KEY,
+  pump_code TEXT NOT NULL UNIQUE,
+  batch_id INTEGER REFERENCES tan_batches(id),
+  interlock_state TEXT NOT NULL DEFAULT '未复位',
+  note TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS fatliquor_pump_reset_receipts (
+  id INTEGER PRIMARY KEY,
+  pump_id INTEGER NOT NULL REFERENCES fatliquor_pumps(id),
+  receipt_code TEXT NOT NULL UNIQUE,
+  reset_by TEXT NOT NULL,
+  reset_at TEXT NOT NULL,
+  memo TEXT NOT NULL DEFAULT '',
+  voided_at TEXT NOT NULL DEFAULT '',
+  consumed_meter_id INTEGER,
+  consumed_at TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS fatliquor_meter_formal (
+  id INTEGER PRIMARY KEY,
+  pump_id INTEGER NOT NULL REFERENCES fatliquor_pumps(id),
+  batch_id INTEGER REFERENCES tan_batches(id),
+  attempt_no TEXT NOT NULL UNIQUE,
+  liters REAL NOT NULL,
+  reset_receipt_id INTEGER REFERENCES fatliquor_pump_reset_receipts(id),
+  recorded_at TEXT NOT NULL,
+  operator TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS fatliquor_meter_shadow (
+  id INTEGER PRIMARY KEY,
+  pump_id INTEGER NOT NULL REFERENCES fatliquor_pumps(id),
+  batch_id INTEGER REFERENCES tan_batches(id),
+  attempt_no TEXT NOT NULL UNIQUE,
+  liters REAL NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  operator TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT ''
+);
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY,
   actor TEXT NOT NULL,
@@ -300,4 +345,24 @@ def stats(conn: sqlite3.Connection) -> dict[str, Any]:
         "passed_gauge": int(pass_g),
         "bins": cnt("leather_bins"),
         "cut_orders": cnt("cut_ship_orders"),
+        "fat_pumps": cnt("fatliquor_pumps"),
+        "fat_formal": cnt("fatliquor_meter_formal"),
+        "fat_shadow": cnt("fatliquor_meter_shadow"),
+        "fat_unreceipted": int(
+            conn.execute(
+                "SELECT COUNT(*) FROM fatliquor_meter_formal WHERE reset_receipt_id IS NULL"
+            ).fetchone()[0]
+        ),
+        "fat_pump_faults": int(
+            conn.execute(
+                """
+                SELECT COUNT(*) FROM fatliquor_pumps p
+                WHERE p.interlock_state <> '已复位'
+                   OR NOT EXISTS (
+                     SELECT 1 FROM fatliquor_pump_reset_receipts r
+                     WHERE r.pump_id = p.id AND r.voided_at = '' AND r.consumed_at = ''
+                   )
+                """
+            ).fetchone()[0]
+        ),
     }

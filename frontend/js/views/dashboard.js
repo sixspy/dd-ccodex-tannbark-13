@@ -20,6 +20,8 @@ const ViewDashboard = {
   template: `
   <div>
     <div class="flow-chain">
+      <span>加脂泵联锁</span><span class="sep">→</span>
+      <span>加脂计量</span><span class="sep">→</span>
       <span>生皮入池</span><span class="sep">→</span>
       <span>浸酸测值</span><span class="sep">→</span>
       <span>鞣液封存</span><span class="sep">→</span>
@@ -27,6 +29,19 @@ const ViewDashboard = {
       <span>厚度检选</span><span class="sep">→</span>
       <span>成革库位</span><span class="sep">→</span>
       <span>裁样发运</span>
+    </div>
+    <div class="panel">
+      <h3>本班收束 · 加脂泵联锁</h3>
+      <div class="stat-grid">
+        <div class="stat-card"><div class="num">{{ stats.fat_pumps || 0 }}</div><div class="lbl">加脂泵</div></div>
+        <div class="stat-card"><div class="num">{{ stats.fat_pump_faults || 0 }}</div><div class="lbl">联锁/回执故障</div></div>
+        <div class="stat-card"><div class="num">{{ stats.fat_formal || 0 }}</div><div class="lbl">正式计量</div></div>
+        <div class="stat-card"><div class="num">{{ stats.fat_shadow || 0 }}</div><div class="lbl">影子匣</div></div>
+        <div class="stat-card"><div class="num">{{ stats.fat_unreceipted || 0 }}</div><div class="lbl">未回执正式（应止于夹具）</div></div>
+      </div>
+      <p style="font-size:0.8rem;color:#c4a574;margin-top:10px">
+        主链路：加脂泵联锁未复位禁计量落账 · 正确性口径：甲（复位核验与正式写入同事务，失败正式栏零新增）
+      </p>
     </div>
     <div class="panel">
       <h3>台账概览</h3>

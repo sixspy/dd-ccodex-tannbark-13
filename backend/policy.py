@@ -52,3 +52,13 @@ LIQUOR_MUST_SEAL_FOR_FORMAL = True
 
 # 厚度不合格禁止裁样发运扣面积
 GAUGE_MUST_PASS_FOR_CUT = True
+
+# ---- tannbark-13 取舍段（写死，不得两路并用）----
+# 正确性口径只能择一：甲 或 乙。
+#   甲：联锁复位核验与正式计量写入同事务落库，失败则正式栏零新增。
+#   乙：影子计量匣暂存，正式计量栏升正前零改，确认后原子升正。
+# 本班择甲。乙路径的影子升正接口不得实现。
+FAT_INTERLOCK_METER_PATH = "甲"
+FAT_MUST_RESET_BEFORE_FORMAL = True
+# 复位回执未落，计量只许进影子匣；影子匣不得升正。
+FAT_RECEIPT_REQUIRED_FOR_FORMAL = True

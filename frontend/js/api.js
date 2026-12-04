@@ -71,6 +71,13 @@ const BarkApi = (() => {
     stubsPh: () => req("/api/stubs/ph"),
     stubsTemp: (vatCode) =>
       req("/api/stubs/bath-temp" + (vatCode ? `?vat_code=${encodeURIComponent(vatCode)}` : "")),
+    pumps: () => req("/api/pumps"),
+    pumpCreate: (body) => req("/api/pumps", { method: "POST", body: JSON.stringify(body) }),
+    pumpDetail: (id) => req(`/api/pumps/${id}/meter`),
+    pumpReset: (id, body) => req(`/api/pumps/${id}/reset`, { method: "POST", body: JSON.stringify(body) }),
+    pumpTrip: (id, body) => req(`/api/pumps/${id}/trip`, { method: "POST", body: JSON.stringify(body) }),
+    pumpMeter: (id, body) => req(`/api/pumps/${id}/meter`, { method: "POST", body: JSON.stringify(body) }),
+    jointCheck: () => req("/api/peripherals/joint-check"),
     handbook: () => req("/api/handbook"),
   };
 })();

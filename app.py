@@ -15,14 +15,18 @@ from backend import (
     bin_flow,
     cut_ship_flow,
     domain_ref,
+    fat_meter_flow,
+    fat_pump_flow,
     gauge_flow,
     hide_flow,
     identity,
     liquor_seal_flow,
     mutex,
+    peripheral_check,
     ph_stub,
     pickle_flow,
     policy,
+    pump_interlock_stub,
     store,
     tan_batch_flow,
 )
@@ -143,6 +147,27 @@ class CutOrderBody(BaseModel):
     gauge_id: int
     sample_m2: float
     ship_to: str = ""
+
+
+class PumpBody(BaseModel):
+    pump_code: str
+    batch_id: int | None = None
+    note: str = ""
+
+
+class PumpResetBody(BaseModel):
+    receipt_code: str = Field(description="联锁复位回执号")
+    memo: str = ""
+
+
+class PumpTripBody(BaseModel):
+    reason: str = ""
+
+
+class PumpMeterBody(BaseModel):
+    attempt_no: str = Field(description="计量单号，正式栏与影子匣共用唯一域")
+    liters: float
+    note: str = ""
 
 
 @app.get("/api/health")
@@ -480,6 +505,100 @@ def api_temp_stub(authorization: str | None = Header(None), x_token: str | None 
         "meta": bath_temp_stub.meta(),
         "live": bath_temp_stub.read_vat_temp(vat_code),
         "channels": bath_temp_stub.list_channels(),
+    }
+
+
+@app.get("/api/pumps")
+def api_pumps(authorization: str | None = Header(None), x_token: str | None = Header(None)):
+    _user(authorization, x_token)
+    return {"ok": True, "items": fat_pump_flow.list_pumps(conn())}
+
+
+@app.post("/api/pumps")
+def api_pump_create(
+    body: PumpBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    user = _user(authorization, x_token, write=True)
+    item = fat_pump_flow.create_pump(
+        conn(), user, pump_code=body.pump_code, batch_id=body.batch_id, note=body.note
+    )
+    return {"ok": True, "item": item}
+
+
+@app.post("/api/pumps/{pump_id}/reset")
+def api_pump_reset(
+    pump_id: int,
+    body: PumpResetBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    user = _user(authorization, x_token, write=True)
+    item = fat_pump_flow.reset_pump(
+        conn(), user, pump_id=pump_id, receipt_code=body.receipt_code, memo=body.memo
+    )
+    return {"ok": True, "item": item}
+
+
+@app.post("/api/pumps/{pump_id}/trip")
+def api_pump_trip(
+    pump_id: int,
+    body: PumpTripBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    user = _user(authorization, x_token, write=True)
+    item = fat_pump_flow.trip_pump(conn(), user, pump_id=pump_id, reason=body.reason)
+    return {"ok": True, "item": item}
+
+
+@app.get("/api/pumps/{pump_id}/meter")
+def api_pump_meter(
+    pump_id: int,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    _user(authorization, x_token)
+    return {"ok": True, **fat_pump_flow.meter_state(conn(), pump_id)}
+
+
+@app.post("/api/pumps/{pump_id}/meter")
+def api_pump_meter_record(
+    pump_id: int,
+    body: PumpMeterBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    user = _user(authorization, x_token, write=True)
+    item = fat_meter_flow.record_meter(
+        conn(),
+        user,
+        pump_id=pump_id,
+        attempt_no=body.attempt_no,
+        liters=body.liters,
+        note=body.note,
+    )
+    return {"ok": True, "item": item}
+
+
+@app.get("/api/peripherals/joint-check")
+def api_joint_check(authorization: str | None = Header(None), x_token: str | None = Header(None)):
+    _user(authorization, x_token)
+    return {"ok": True, **peripheral_check.joint_check(conn())}
+
+
+@app.get("/api/stubs/pump-interlock")
+def api_pump_stub(
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+    pump_code: str = "",
+):
+    _user(authorization, x_token)
+    return {
+        "ok": True,
+        "meta": pump_interlock_stub.meta(),
+        "live": pump_interlock_stub.probe_live(pump_code),
     }
 
 
